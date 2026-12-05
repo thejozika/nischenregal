@@ -80,9 +80,10 @@ const ZS=[z0+10,z0+(dp-4)/2,z1-14], Y=-3;           // Dübel in den Seitenleist
 const ZB=[z0+24,z0+52];                         // Schrauben vom Boden in die Seitenleisten, zwischen den Dübeln
 
 const walls=new THREE.Group(); root.add(walls);
-box(walls,T,45,D+T,-T,-25,-D-T,wallMat,false);
-box(walls,W+T,45,T,0,-25,-D-T,wallMat,false);
-box(walls,T,45,D,W,-25,-D,wallMat,false);
+{ // Nischenwand als ein Stück (U-Form), damit an den Ecken keine Stoßflächen durchscheinen
+  const sh=new THREE.Shape([[-T,0],[-T,D+T],[W+T,D+T],[W+T,0],[W,0],[W,D],[0,D],[0,0]].map(p=>new THREE.Vector2(p[0],p[1])));
+  const g=new THREE.ExtrudeGeometry(sh,{depth:45,bevelEnabled:false}); g.rotateX(-Math.PI/2); g.translate(0,-25,0);
+  walls.add(new THREE.Mesh(g,wallMat)); }
 
 // Teile. off = Lage, solange das Teil noch nicht montiert ist.
 const P={};
