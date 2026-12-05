@@ -136,6 +136,7 @@ function build(n){
     });
     box(shelves,W-0.6,2.7,dp,0.3,h,z0,boardMat,true);        // Boden, rechteckig, berührt die Rückwand nicht
     box(shelves,W-0.6,2,1,0.3,h+2.7,z0,stiffMat,true);       // Klebeleiste an der Hinterkante
+    for(let k=0;k<9;k++) [zb+2,z1-2].forEach(z=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.25,12),dowelMat); m.position.set(12.5+20*k,h+2.8,z); shelves.add(m);}); // Schrauben von oben in die Querleisten
     [z0+10,z0+(dp-4)/2,z1-14].forEach(z=>{dowel(3.3,h-2.5,z,'x'); dowel(W-3.3,h-2.5,z,'x');});
   }
   document.getElementById('info').textContent=n+' Böden auf '+Array.from({length:n},(_,i)=>FIRST+gap*i).join(', ')+' cm, Regaltiefe 80 cm, 5 cm Luft zur Rückwand, '+(n*6)+' Dübel';

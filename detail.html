@@ -117,8 +117,8 @@ const raw=part('raw',0,34,0);                   // ungeschnittene Platte 200x80 
 const boardG=part('board',0,34,0);              // zugeschnittener Boden mit Klebeleiste an der Hinterkante
 box(boardG,W-.6,2.7,dp,.3,0,z0,boardMat); box(boardG,W-.6,2,1,.3,2.7,z0,frontMat);
 
-const bscrews=part('bscrews',0,-24,0);          // Schrauben 5x80 von unten durch die Querleisten in den Boden, alle 20 cm
-for(let i=0;i<9;i++){ const x=12.5+20*i; [zb+2,z1-2].forEach(z=>{cyl(bscrews,.25,8,'y',x,-2,z,metalMat); cyl(bscrews,.55,.3,'y',x,-6.1,z,dowelMat);}); }
+const bscrews=part('bscrews',0,40,0);           // Schrauben 5x70 von oben durch den Boden in die Querleisten, alle 20 cm
+for(let i=0;i<9;i++){ const x=12.5+20*i; [zb+2,z1-2].forEach(z=>{cyl(bscrews,.25,7,'y',x,-.8,z,metalMat); cyl(bscrews,.55,.25,'y',x,2.8,z,dowelMat);}); }
 
 // Schritte: welche Teile sind montiert (in) oder liegen bereit (off)
 const SIDES="sideL:'in',sideR:'in',dL:'in',dR:'in'";
@@ -144,8 +144,8 @@ const STEPS=[
  {t:'Klebeleiste aufleimen, schleifen und lackieren',
   d:'Eine Leiste 10×20 mm hochkant mit Holzleim auf die Hinterkante des Bodens leimen und zwingen, damit später nichts nach hinten rutscht. Dann mit Körnung 180 schleifen. Wasserbasierten Klarlack mit der Rolle auftragen: zuerst Unterseite und Kanten, nach 2 bis 3 Stunden wenden und die Oberseite lackieren. Oberseite mit Körnung 240 anschleifen und ein zweites Mal lackieren. Über Nacht aushärten lassen.',
   s:eval("({"+SIDES+",brackets:'in',rails:'in',screws:'in',board:'off'})")},
- {t:'Boden auflegen und von unten verschrauben',
-  d:'Zu zweit einlegen, die Platte wiegt etwa 30 kg. Von unten durch beide Querleisten in den Boden schrauben: Schrauben 5×80 alle 20 cm, die Leiste mit 5 mm vorgebohrt, den Boden mit 3,5 mm. So tragen Boden und Leisten gemeinsam und biegen sich weniger durch.',
+ {t:'Boden auflegen und von oben verschrauben',
+  d:'Zu zweit einlegen, die Platte wiegt etwa 30 kg. Von oben durch den Boden in beide Querleisten schrauben: Schrauben 5×70 alle 20 cm, den Boden mit 5 mm vorgebohrt und versenkt, die Leiste mit 3,5 mm. So tragen Boden und Leisten gemeinsam und biegen sich weniger durch.',
   s:eval("({"+SIDES+",brackets:'in',rails:'in',screws:'in',board:'in',bscrews:'in'})")},
 ];
 
