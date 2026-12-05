@@ -17,7 +17,6 @@ body{padding:14px 18px}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 </head><body>
 <div class="bar">
-  <label>Aufbau <select id="variant"><option value="b">B: Seitenleisten mit zwei Querleisten (gewählt)</option><option value="a">A: Leisten an drei Wänden</option></select></label>
   <output id="info"></output>
   <label><input id="ghost" type="checkbox"> Böden durchsichtig</label>
   <label><input id="room" type="checkbox" checked> Raum und Wände anzeigen</label>
@@ -118,63 +117,28 @@ function dowel(x,y,z,axis){
 }
 const FIRST=30;                                  // Unterkante erster Boden über dem Fußboden
 const bracketMat=new THREE.MeshStandardMaterial({color:0x8d9399,roughness:.4,metalness:.6});
-const boardGeo=(()=>{                              // Boden mit 5-cm-Rundung hinten links (Kabeldurchlass)
-  const x0=.3,x1=W-.3,y1=D-.3,r=5, sh=new THREE.Shape();
-  sh.moveTo(x0,F); sh.lineTo(x1,F); sh.lineTo(x1,y1-r);
-  sh.absarc(x1-r,y1-r,r,0,Math.PI/2,false); sh.lineTo(x0+r,y1);
-  sh.absarc(x0+r,y1-r,r,Math.PI/2,Math.PI,false); sh.closePath();
-  const g=new THREE.ExtrudeGeometry(sh,{depth:2.7,bevelEnabled:false,curveSegments:16}); g.rotateX(-Math.PI/2); return g;
-})();
-const boardEdges=new THREE.EdgesGeometry(boardGeo,30);
-function board(h){
-  const m=new THREE.Mesh(boardGeo,boardMat); m.position.y=h; shelves.add(m);
-  const l=new THREE.LineSegments(boardEdges,edgeMat); l.position.y=h; shelves.add(l);
-}
-let variant=new URLSearchParams(location.search).get('v')==='a'?'a':'b';
-// Variante B: nur Seitenleisten an den Seitenwänden, dazwischen zwei Querleisten, 5 cm Luft zur Rückwand
-function buildB(n,gap){
-  const G=5, z0=-D+G, dp=80, z1=z0+dp;             // Boden von z0 (hinten) bis z1 (vorne)
+// Aufbau: Seitenleisten an den Seitenwänden, vordere Querleiste vor deren Enden, hintere Querleiste bei einem Drittel der Tiefe
+function build(n){
+  shelves.clear();
+  const gap=50, G=5, z0=-D+G, dp=80, z1=z0+dp, zb=z0+dp/3-2;   // Boden von z0 (hinten) bis z1 (vorne), zb = Hinterkante der hinteren Querleiste
   for(let i=0;i<n;i++){
-    const h=FIRST+gap*i;
-    box(shelves,3,5,dp,0,h-5,z0,battenMat,true);             // Seitenleiste links, volle Regaltiefe
-    box(shelves,3,5,dp,W-3,h-5,z0,battenMat,true);           // Seitenleiste rechts
-    box(shelves,W-6,6,4,3,h-6,z0,stiffMat,true);             // Querleiste hinten, zwischen den Seitenleisten
-    box(shelves,W-6,6,4,3,h-6,z1-4,stiffMat,true);           // Querleiste vorne
+    const h=FIRST+gap*i;                                     // Oberkante Leisten = Unterkante Boden
+    box(shelves,3,5,dp-4,0,h-5,z0,battenMat,true);           // Seitenleiste links, endet hinter der vorderen Querleiste
+    box(shelves,3,5,dp-4,W-3,h-5,z0,battenMat,true);         // Seitenleiste rechts
+    box(shelves,W-0.4,6,4,0.2,h-6,z1-4,stiffMat,true);       // vordere Querleiste, volle Breite, sitzt vor den Enden der Seitenleisten
+    box(shelves,W-6,6,4,3,h-6,zb,stiffMat,true);             // hintere Querleiste, zwischen den Seitenleisten
     [0,1].forEach(r=>{                                       // vier Winkelverbinder pro Boden
       const xs=r?W-3.3:3, xr=r?W-8:3;
       box(shelves,.3,4,5,xs,h-4.5,z1-9,bracketMat,true); box(shelves,5,4,.3,xr,h-4.5,z1-4.3,bracketMat,true);
-      box(shelves,.3,4,5,xs,h-4.5,z0+4,bracketMat,true); box(shelves,5,4,.3,xr,h-4.5,z0+4,bracketMat,true);
+      box(shelves,.3,4,5,xs,h-4.5,zb+4,bracketMat,true); box(shelves,5,4,.3,xr,h-4.5,zb+4,bracketMat,true);
+      const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.4,12),bracketMat);   // Sicherungsschraube von vorne
+      m.rotation.x=Math.PI/2; m.position.set(r?W-1.5:1.5,h-2.5,z1+.1); shelves.add(m);
     });
     box(shelves,W-0.6,2.7,dp,0.3,h,z0,boardMat,true);        // Boden, rechteckig, berührt die Rückwand nicht
-    [z0+10,z0+dp/2,z1-10].forEach(z=>{dowel(3.3,h-2.5,z,'x'); dowel(W-3.3,h-2.5,z,'x');});
-    box(shelves,W-0.6,2,1,0.3,h+2.7,z0,stiffMat,true);       // Klebeleiste 10x20 mm an der Hinterkante, damit nichts nach hinten rutscht
+    box(shelves,W-0.6,2,1,0.3,h+2.7,z0,stiffMat,true);       // Klebeleiste an der Hinterkante
+    [z0+10,z0+(dp-4)/2,z1-14].forEach(z=>{dowel(3.3,h-2.5,z,'x'); dowel(W-3.3,h-2.5,z,'x');});
   }
-  document.getElementById('info').textContent=n+' Böden, 5 cm Luft zur Rückwand, Regaltiefe 80 cm, '+(n*6)+' Dübel';
-  render();
-}
-function build(n){
-  shelves.clear();
-  const gap=50;                                    // fester Abstand von Boden zu Boden
-  if(variant==='b'){ buildB(n,gap); return; }
-  for(let i=0;i<n;i++){
-    const h=FIRST+gap*i;                           // Oberkante Leisten = Unterkante Boden
-    box(shelves,W-10,5,3,5,h-5,-D,battenMat,true);           // Rückleiste, 5 cm Abstand zu beiden Ecken
-    box(shelves,3,5,D-9-F,0,h-5,-D+5,battenMat,true);          // Seitenleiste links, endet hinter der Vorderleiste
-    box(shelves,3,5,D-9-F,W-3,h-5,-D+5,battenMat,true);        // Seitenleiste rechts
-    box(shelves,W-0.4,6,4,0.2,h-6,-F-4,stiffMat,true);         // Vorderleiste 40x60, volle Breite, von vorne aufgeschraubt
-    [0,1].forEach(r=>{                                       // Winkelverbinder innen in der Ecke
-      const xs=r?W-3.3:3, xr=r?W-8:3;
-      box(shelves,.3,4,5,xs,h-4.5,-F-9,bracketMat,true);       // Schenkel an der Seitenleiste
-      box(shelves,5,4,.3,xr,h-4.5,-F-4.3,bracketMat,true);     // Schenkel an der Rückseite der Vorderleiste
-      const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.4,12),bracketMat); // eine Heftschraube von vorne
-      m.rotation.x=Math.PI/2; m.position.set(r?W-1.5:1.5,h-2.5,-F+.1); shelves.add(m);
-    });
-    board(h);                                                // Boden, hinten beidseitig abgerundet
-    [15,W/2,W-15].forEach(x=>dowel(x,h-2.5,-D+3.3,'z'));
-    [40,W/2+12,W-40].forEach(x=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.25,12),dowelMat); m.position.set(x,h+2.8,-D+1.5); shelves.add(m);}); // 3 Schrauben Boden auf Rückleiste
-    [-D+15,-F-14].forEach(z=>{dowel(3.3,h-2.5,z,'x'); dowel(W-3.3,h-2.5,z,'x');});
-  }
-  document.getElementById('info').textContent=n+' Böden auf '+Array.from({length:n},(_,i)=>FIRST+gap*i).join(', ')+' cm, Regaltiefe '+(D-F)+' cm, '+(n*7)+' Dübel';
+  document.getElementById('info').textContent=n+' Böden auf '+Array.from({length:n},(_,i)=>FIRST+gap*i).join(', ')+' cm, Regaltiefe 80 cm, 5 cm Luft zur Rückwand, '+(n*6)+' Dübel';
   render();
 }
 function render(){renderer.render(scene,camera);}
@@ -183,7 +147,6 @@ new ResizeObserver(resize).observe(stage);
 controls.addEventListener('change',render);
 document.getElementById('ghost').addEventListener('change',e=>{boardMat.opacity=e.target.checked?.25:1; boardMat.depthWrite=!e.target.checked; render();});
 document.getElementById('room').addEventListener('change',e=>{room.visible=floor.visible=shell.visible=e.target.checked; render();});
-const vEl=document.getElementById('variant'); vEl.value=variant; vEl.addEventListener('change',()=>{variant=vEl.value; build(5);});
 resize(); buildRoom(500); build(5);
 if(new URLSearchParams(location.search).has('nah')){   // Nahansicht von oben auf einen Boden, Böden durchsichtig, ohne Raum
   camera.position.set(2.9,2.75,1.5); controls.target.set(0.92,1.75,-0.5); controls.update();
