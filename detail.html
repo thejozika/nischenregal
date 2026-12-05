@@ -76,7 +76,8 @@ const wallMat=new THREE.MeshStandardMaterial({color:0xcfc9be,roughness:1,transpa
 
 // Aufbau B: Seitenleisten an den Seitenwänden, zwei Querleisten dazwischen, 5 cm Luft zur Rückwand
 const G=5, z0=-D+G, dp=80, z1=z0+dp, zb=z0+dp/3-2;   // Boden von z0 (hinten) bis z1 (vorne), zb = Hinterkante der hinteren Querleiste
-const ZS=[z0+10,z0+(dp-4)/2,z1-14], Y=-2.5;         // Dübel in den Seitenleisten
+const ZS=[z0+10,z0+(dp-4)/2,z1-14], Y=-3;           // Dübel in den Seitenleisten, mittig in der 58 mm hohen Leiste
+const ZB=[z0+24,z0+52];                         // Schrauben vom Boden in die Seitenleisten, zwischen den Dübeln
 
 const walls=new THREE.Group(); root.add(walls);
 box(walls,T,45,D+T,-T,-25,-D-T,wallMat,false);
@@ -93,21 +94,21 @@ const marks=part('marks',0,0,0);
 ZS.forEach(z=>[0,W-.15].forEach(x=>{box(marks,.15,.5,4,x,Y-.25,z-2,redMat,false); box(marks,.15,4,.5,x,Y-2,z-.25,redMat,false);}));
 
 const sideL=part('sideL',20,0,0);
-box(sideL,3,5,dp-4,0,-5,z0,battenMat); ZS.forEach(z=>cyl(sideL,.6,3.1,'x',1.5,Y,z,holeMat));
+box(sideL,4,6,dp-4,0,-6,z0,battenMat); ZS.forEach(z=>cyl(sideL,.6,4.1,'x',2,Y,z,holeMat));
 const sideR=part('sideR',-20,0,0);
-box(sideR,3,5,dp-4,W-3,-5,z0,battenMat); ZS.forEach(z=>cyl(sideR,.6,3.1,'x',W-1.5,Y,z,holeMat));
-const dL=part('dL',18,0,0);   ZS.forEach(z=>{cyl(dL,.5,12,'x',-2.7,Y,z,dowelMat); cyl(dL,1.1,.6,'x',3.3,Y,z,dowelMat);});
-const dR=part('dR',-18,0,0);  ZS.forEach(z=>{cyl(dR,.5,12,'x',W+2.7,Y,z,dowelMat); cyl(dR,1.1,.6,'x',W-3.3,Y,z,dowelMat);});
+box(sideR,4,6,dp-4,W-4,-6,z0,battenMat); ZS.forEach(z=>cyl(sideR,.6,4.1,'x',W-2,Y,z,holeMat));
+const dL=part('dL',18,0,0);   ZS.forEach(z=>{cyl(dL,.5,12,'x',-1.7,Y,z,dowelMat); cyl(dL,1.1,.6,'x',4.3,Y,z,dowelMat);});
+const dR=part('dR',-18,0,0);  ZS.forEach(z=>{cyl(dR,.5,12,'x',W+1.7,Y,z,dowelMat); cyl(dR,1.1,.6,'x',W-4.3,Y,z,dowelMat);});
 
 const brackets=part('brackets',0,-16,0);        // vier Winkel: zwei vorne, zwei hinten
-[0,1].forEach(r=>{ const xs=r?W-3.3:3, xr=r?W-8:3;
+[0,1].forEach(r=>{ const xs=r?W-4.3:4, xr=r?W-9:4;
   box(brackets,.3,4,5,xs,-4.5,z1-9,metalMat); box(brackets,5,4,.3,xr,-4.5,z1-4.3,metalMat);
   box(brackets,.3,4,5,xs,-4.5,zb+4,metalMat); box(brackets,5,4,.3,xr,-4.5,zb+4,metalMat); });
 
 const rails=part('rails',0,0,34);               // vordere Querleiste vor den Enden der Seitenleisten, hintere bei einem Drittel der Tiefe
-box(rails,W-0.4,6,4,0.2,-6,z1-4,frontMat); box(rails,W-6,6,4,3,-6,zb,frontMat);
+box(rails,W-0.4,6,4,0.2,-6,z1-4,frontMat); box(rails,W-8,6,4,4,-6,zb,frontMat);
 const screws=part('screws',0,0,48);             // Sicherungsschrauben 5x70 von vorne
-[1.5,W-1.5].forEach(x=>{cyl(screws,.35,7,'z',x,Y,z1-3.4,metalMat); cyl(screws,.6,.4,'z',x,Y,z1+.1,metalMat);});
+[2,W-2].forEach(x=>{cyl(screws,.35,7,'z',x,Y,z1-3.4,metalMat); cyl(screws,.6,.4,'z',x,Y,z1+.1,metalMat);});
 
 const raw=part('raw',0,34,0);                   // ungeschnittene Platte 200x80 mit Schnittlinie
 { const wasteMat=new THREE.MeshStandardMaterial({color:0xddb97f,roughness:.8,transparent:true,opacity:.35,depthWrite:false});
@@ -119,12 +120,13 @@ box(boardG,W-.6,2.7,dp,.3,0,z0,boardMat); box(boardG,W-.6,2,1,.3,2.7,z0,frontMat
 
 const bscrews=part('bscrews',0,40,0);           // 7 Schrauben 5x70 pro Querleiste von oben durch den Boden, die äußeren 10 cm von der Wand
 for(let i=0;i<7;i++){ const x=10+27.5*i; [zb+2,z1-2].forEach(z=>{cyl(bscrews,.25,7,'y',x,-.8,z,metalMat); cyl(bscrews,.55,.25,'y',x,2.8,z,dowelMat);}); }
+[2,W-2].forEach(x=>ZB.forEach(z=>{cyl(bscrews,.25,7,'y',x,-.8,z,metalMat); cyl(bscrews,.55,.25,'y',x,2.8,z,dowelMat);}));   // je 2 in die Seitenleisten
 
 // Schritte: welche Teile sind montiert (in) oder liegen bereit (off)
 const SIDES="sideL:'in',sideR:'in',dL:'in',dR:'in'";
 const STEPS=[
  {t:'Höhe und Bohrlöcher an den Seitenwänden anzeichnen',
-  d:'Laserlinie auf Lochhöhe, 2,5 cm unter dem Boden. Je 3 Löcher: 15, 43 und 71 cm vor der Rückwand.',
+  d:'Laserlinie auf Lochhöhe, 3 cm unter dem Boden. Je 3 Löcher: 15, 43 und 71 cm vor der Rückwand.',
   s:{laser:'in',marks:'in'}},
  {t:'Seitenleisten zuschneiden und Bohrlöcher anzeichnen',
   d:'2 Stück, je 76 cm. Löcher 10 cm von jedem Ende und in der Mitte, 10 mm.',
@@ -145,7 +147,7 @@ const STEPS=[
   d:'Leiste 10×20 mm hinten aufleimen. Schleifen (180), ölen: unten 1 Schicht, oben 2, dazwischen 8 bis 12 Stunden trocknen.',
   s:eval("({"+SIDES+",brackets:'in',rails:'in',screws:'in',board:'off'})")},
  {t:'Boden auflegen und von oben verschrauben',
-  d:'7 Schrauben 5×70 mit Teilgewinde pro Querleiste von oben, die äußeren 10 cm von der Wand, vorgebohrt und versenkt.',
+  d:'Schrauben 5×70 mit Teilgewinde von oben: 7 pro Querleiste, die äußeren 10 cm von der Wand, und 2 pro Seitenleiste zwischen den Dübeln. Vorgebohrt und versenkt.',
   s:eval("({"+SIDES+",brackets:'in',rails:'in',screws:'in',board:'in',bscrews:'in'})")},
 ];
 

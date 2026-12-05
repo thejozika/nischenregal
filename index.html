@@ -123,21 +123,22 @@ function build(n){
   const gap=50, G=5, z0=-D+G, dp=80, z1=z0+dp, zb=z0+dp/3-2;   // Boden von z0 (hinten) bis z1 (vorne), zb = Hinterkante der hinteren Querleiste
   for(let i=0;i<n;i++){
     const h=FIRST+gap*i;                                     // Oberkante Leisten = Unterkante Boden
-    box(shelves,3,5,dp-4,0,h-5,z0,battenMat,true);           // Seitenleiste links, endet hinter der vorderen Querleiste
-    box(shelves,3,5,dp-4,W-3,h-5,z0,battenMat,true);         // Seitenleiste rechts
+    box(shelves,4,6,dp-4,0,h-6,z0,battenMat,true);           // Seitenleiste links, endet hinter der vorderen Querleiste
+    box(shelves,4,6,dp-4,W-4,h-6,z0,battenMat,true);         // Seitenleiste rechts
     box(shelves,W-0.4,6,4,0.2,h-6,z1-4,stiffMat,true);       // vordere Querleiste, volle Breite, sitzt vor den Enden der Seitenleisten
-    box(shelves,W-6,6,4,3,h-6,zb,stiffMat,true);             // hintere Querleiste, zwischen den Seitenleisten
+    box(shelves,W-8,6,4,4,h-6,zb,stiffMat,true);             // hintere Querleiste, zwischen den Seitenleisten
     [0,1].forEach(r=>{                                       // vier Winkelverbinder pro Boden
-      const xs=r?W-3.3:3, xr=r?W-8:3;
+      const xs=r?W-4.3:4, xr=r?W-9:4;
       box(shelves,.3,4,5,xs,h-4.5,z1-9,bracketMat,true); box(shelves,5,4,.3,xr,h-4.5,z1-4.3,bracketMat,true);
       box(shelves,.3,4,5,xs,h-4.5,zb+4,bracketMat,true); box(shelves,5,4,.3,xr,h-4.5,zb+4,bracketMat,true);
       const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.4,12),bracketMat);   // Sicherungsschraube von vorne
-      m.rotation.x=Math.PI/2; m.position.set(r?W-1.5:1.5,h-2.5,z1+.1); shelves.add(m);
+      m.rotation.x=Math.PI/2; m.position.set(r?W-2:2,h-3,z1+.1); shelves.add(m);
     });
     box(shelves,W-0.6,2.7,dp,0.3,h,z0,boardMat,true);        // Boden, rechteckig, berührt die Rückwand nicht
     box(shelves,W-0.6,2,1,0.3,h+2.7,z0,stiffMat,true);       // Klebeleiste an der Hinterkante
     for(let k=0;k<7;k++) [zb+2,z1-2].forEach(z=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.25,12),dowelMat); m.position.set(10+27.5*k,h+2.8,z); shelves.add(m);}); // Schrauben von oben in die Querleisten
-    [z0+10,z0+(dp-4)/2,z1-14].forEach(z=>{dowel(3.3,h-2.5,z,'x'); dowel(W-3.3,h-2.5,z,'x');});
+    [z0+10,z0+(dp-4)/2,z1-14].forEach(z=>{dowel(4.3,h-3,z,'x'); dowel(W-4.3,h-3,z,'x');});
+    [2,W-2].forEach(x=>[z0+24,z0+52].forEach(z=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.25,12),dowelMat); m.position.set(x,h+2.8,z); shelves.add(m);})); // je 2 Schrauben in die Seitenleisten
   }
   document.getElementById('info').textContent=n+' Böden auf '+Array.from({length:n},(_,i)=>FIRST+gap*i).join(', ')+' cm, Regaltiefe 80 cm, 5 cm Luft zur Rückwand, '+(n*6)+' Dübel';
   render();
