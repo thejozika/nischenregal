@@ -41,14 +41,14 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 <div class="ctl">
   <span>Brettdicke <span class="seg" id="tSeg"><button data-v="18">18 mm</button><button data-v="27" class="on">27 mm</button><button data-v="40">40 mm</button></span></span>
-  <span>Verbund Brett und Leisten <span class="seg" id="vSeg"><button data-v="0">lose aufgelegt</button><button data-v="0.13" class="on">verschraubt</button><button data-v="1">verleimt</button></span></span>
+  <span>Brett und Querleisten <span class="seg" id="vSeg"><button data-v="ohne">ohne Querleisten</button><button data-v="0">lose aufgelegt</button><button data-v="0.13" class="on">verschraubt</button><button data-v="1">verleimt</button></span></span>
 </div>
 
 <div class="cards" id="cards"></div>
 <p><small>Die Durchbiegung ist in den Bildern 20-fach überhöht gezeichnet. Die Gewichte kannst du mit den Reglern ändern.</small></p>
 
 <h2>Alle drei Brettdicken im Vergleich</h2>
-<p>Durchbiegung in der Mitte nach Jahren, mit den oben eingestellten Lasten und dem gewählten Verbund.</p>
+<p>Durchbiegung in der Mitte nach Jahren, mit den oben eingestellten Lasten und dem gewählten Aufbau.</p>
 <table id="matrix"></table>
 
 <h2>Annahmen</h2>
@@ -56,7 +56,7 @@ td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 <li>Spannweite 185 cm, Bodentiefe 80 cm, an beiden Enden gelenkig aufgelegt.</li>
 <li>Buche, keilgezinkte Arbeitsplatte: Elastizitätsmodul 13.000 N/mm², Rohdichte 720 kg/m³, zulässige Biegespannung für Dauerlast 16 N/mm².</li>
 <li>Querleisten Fichte 38 × 58 mm hochkant: Elastizitätsmodul 11.000 N/mm². Die Leisten sind mit ihrer Steifigkeit eingerechnet, ohne eigenen Nachweis.</li>
-<li>Verbund: Lose aufgelegt tragen Brett und Leisten nebeneinander. Verschraubt (von oben durch das Brett in die Querleisten, 7 Teilgewindeschrauben 5 × 70 pro Leiste, etwa alle 27 cm) ist mit 13 % der vollen Verbundwirkung gerechnet, weil Schrauben etwas nachgeben. Verleimt gilt als starr verbunden.</li>
+<li>Ohne Querleisten trägt das Brett allein, das zeigt, warum die Leisten nötig sind. Lose aufgelegt tragen Brett und Leisten nebeneinander. Verschraubt (von oben durch das Brett in die Querleisten, 7 Teilgewindeschrauben 5 × 70 pro Leiste, etwa alle 27 cm) ist mit 13 % der vollen Verbundwirkung gerechnet, weil Schrauben etwas nachgeben. Verleimt gilt als starr verbunden.</li>
 <li>Durchbiegung nach Jahren: 1,6-facher Sofortwert (Kriechen). Bis 6 mm gilt als unauffällig, bis 9 mm als sichtbar, darüber als zu viel.</li>
 <li>Das Eigengewicht von Brett und Leisten ist in allen Werten enthalten.</li>
 <li>Die ganze Last ist als Dauerlast gerechnet, das liegt auf der sicheren Seite.</li>
@@ -128,8 +128,9 @@ document.getElementById('cards').innerHTML=SC.map(s=>`<div class="card" id="c-${
   <label>Last <input type="range" min="0" max="${s.max}" step="5" value="${s.kg}"><output></output></label><div class="fig"></div><dl></dl></div>`).join('');
 SC.forEach(s=>document.querySelector('#c-'+s.id+' input').addEventListener('input',e=>{s.kg=+e.target.value; render();}));
 function seg(id,set){document.getElementById(id).addEventListener('click',e=>{const b=e.target.closest('button'); if(!b) return;
-  [...b.parentNode.children].forEach(x=>x.classList.toggle('on',x===b)); set(+b.dataset.v); render();});}
-seg('tSeg',v=>T=v); seg('vSeg',v=>GAM=v);
+  [...b.parentNode.children].forEach(x=>x.classList.toggle('on',x===b)); set(b.dataset.v); render();});}
+seg('tSeg',v=>T=+v); seg('vSeg',v=>{ if(v==='ohne'){R=0; GAM=0;} else {R=2; GAM=+v;} });
+const pre=new URLSearchParams(location.search).get('v'); if(pre) document.querySelector('#vSeg [data-v="'+pre+'"]')?.click();
 render();
 </script>
 </body></html>
