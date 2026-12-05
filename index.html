@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nischenregal 185 × 95 × 300 cm</title>
+<style>
+:root{--bg:#f6f5f2;--fg:#1c1c1c;--muted:#6b6b6b;--border:#d6d3cc}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#ececec;--muted:#9a9a9a;--border:#333}}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif}
+body{padding:14px 18px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;margin-bottom:10px}
+.bar label{display:flex;gap:8px;align-items:center}
+.bar output{font-variant-numeric:tabular-nums;color:var(--muted)}
+#stage{width:100%;height:calc(100vh - 110px);min-height:400px;border:1px solid var(--border);border-radius:10px;overflow:hidden;touch-action:none;cursor:grab}
+.bar a{color:inherit}
+.hint{color:var(--muted);font-size:12px;margin-top:8px}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<div class="bar">
+  <output id="info"></output>
+  <label><input id="ghost" type="checkbox"> Böden durchsichtig</label>
+  <label><input id="room" type="checkbox" checked> Raum und Wände anzeigen</label>
+  <a href="detail.html">Aufbau eines Bodens →</a>
+  <a href="plan.html">Plan und Einkaufsliste →</a>
+</div>
+<div id="stage"></div>
+<div class="hint">Ziehen dreht, Mausrad zoomt, Rechtsklick verschiebt. Dunkle Punkte sind die Dübel.</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// Maße in cm
+const W=185, D=95, H=300, T=15, ROOM_W=385;
+const F=15;                                     // Regal sitzt 15 cm hinter der Nischenvorderkante (Regaltiefe 80, Bauhaus-Platte 200x80)
+const DOOR_X0=215, DOOR_W=103, DOOR_H=210;   // Türöffnung beginnt 30 cm neben der Nische
+const DOOR_X1=DOOR_X0+DOOR_W;
+
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(38,1,0.05,100);
+camera.position.set(1.9,2.0,5.9);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0.95,1.45,-0.4);
+controls.update();
+scene.add(new THREE.HemisphereLight(0xffffff,0x777777,1.7));
+const sun=new THREE.DirectionalLight(0xffffff,1.6); sun.position.set(3,5,4); scene.add(sun);
+
+const root=new THREE.Group(); root.scale.setScalar(0.01); scene.add(root);
+const edgeMat=new THREE.LineBasicMaterial({color:0x4a3418,transparent:true,opacity:.55});
+function box(parent,w,h,d,x,y,z,mat,edges){
+  const g=new THREE.BoxGeometry(w,h,d);
+  const m=new THREE.Mesh(g,mat); m.position.set(x+w/2,y+h/2,z+d/2); parent.add(m);
+  if(edges){const l=new THREE.LineSegments(new THREE.EdgesGeometry(g),edgeMat); l.position.copy(m.position); parent.add(l);}
+  return m;
+}
+
+// Nischenwände
+const wallMat=new THREE.MeshStandardMaterial({color:0xcfc9be,roughness:1});
+const shell=new THREE.Group(); root.add(shell);
+box(shell,T,H,D+T,-T,0,-D-T,wallMat);
+box(shell,W+T,H,T,0,0,-D-T,wallMat);
+box(shell,T,H,D,W,0,-D,wallMat);
+
+// Raum
+const room=new THREE.Group(); root.add(room);
+const floor=new THREE.Group(); root.add(floor);
+const ghostWall=new THREE.MeshStandardMaterial({color:0xcfc9be,roughness:1,transparent:true,opacity:.2,depthWrite:false});
+const floorMat=new THREE.MeshStandardMaterial({color:0x9c7b55,roughness:1,transparent:true,opacity:.55,side:THREE.DoubleSide,depthWrite:false});
+const lineMat=new THREE.LineBasicMaterial({color:0x8a8a8a});
+function line(pts,loop){
+  const g=new THREE.BufferGeometry().setFromPoints(pts.map(p=>new THREE.Vector3(p[0],.5,p[1])));
+  room.add(loop?new THREE.LineLoop(g,lineMat):new THREE.Line(g,lineMat));
+}
+function buildRoom(depth){
+  room.clear(); floor.clear();
+  box(room,T,H,depth,-T,0,0,ghostWall);                          // linke Wand
+  box(room,DOOR_X0-W-T,H,T,W+T,0,-T,ghostWall);                  // Wandstück zwischen Nische und Tür
+  box(room,DOOR_W,H-DOOR_H,T,DOOR_X0,DOOR_H,-T,ghostWall);       // Sturz über der Tür
+  box(room,ROOM_W-DOOR_X1,H,T,DOOR_X1,0,-T,ghostWall);           // Wand rechts der Tür
+  const shape=new THREE.Shape([[0,D],[W,D],[W,0],[ROOM_W,0],[ROOM_W,-depth],[0,-depth]].map(p=>new THREE.Vector2(p[0],p[1])));
+  const g=new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI/2);
+  floor.add(new THREE.Mesh(g,floorMat));
+  line([[0,-D],[W,-D],[W,0],[ROOM_W,0],[ROOM_W,depth],[0,depth]],true);
+  const arc=[]; for(let i=0;i<=32;i++){const t=i/32*Math.PI/2; arc.push([DOOR_X1-DOOR_W*Math.cos(t),DOOR_W*Math.sin(t)]);}
+  line(arc); line([[DOOR_X1,0],[DOOR_X1,DOOR_W]]);
+  render();
+}
+
+// Maße
+const textColor=getComputedStyle(document.body).color;
+function label(text,x,y,z){
+  const c=document.createElement('canvas'); c.width=256; c.height=72;
+  const g=c.getContext('2d'); g.font='600 40px system-ui,sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  g.fillStyle=textColor; g.fillText(text,128,38);
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));
+  s.scale.set(64,18,1); s.position.set(x,y,z); s.renderOrder=10; shell.add(s);
+}
+label('185 cm',W/2,H+14,-D-T/2);
+label('95 cm',W+T/2+4,H+14,-D/2);
+label('300 cm',-T-4,H/2,8);
+
+// Regal
+const boardMat=new THREE.MeshStandardMaterial({color:0xddb97f,roughness:.8,transparent:true});
+const battenMat=new THREE.MeshStandardMaterial({color:0xb5803f,roughness:.9});
+const stiffMat=new THREE.MeshStandardMaterial({color:0x8f5f2a,roughness:.9});
+const dowelMat=new THREE.MeshStandardMaterial({color:0x222222,roughness:.6});
+const dowelGeo=new THREE.CylinderGeometry(1.1,1.1,1.2,14);
+const shelves=new THREE.Group(); root.add(shelves);
+function dowel(x,y,z,axis){
+  const m=new THREE.Mesh(dowelGeo,dowelMat);
+  if(axis==='z') m.rotation.x=Math.PI/2; else m.rotation.z=Math.PI/2;
+  m.position.set(x,y,z); shelves.add(m);
+}
+const FIRST=30;                                  // Unterkante erster Boden über dem Fußboden
+const bracketMat=new THREE.MeshStandardMaterial({color:0x8d9399,roughness:.4,metalness:.6});
+const boardGeo=(()=>{                              // Boden mit 5-cm-Rundung hinten links (Kabeldurchlass)
+  const x0=.3,x1=W-.3,y1=D-.3,r=5, sh=new THREE.Shape();
+  sh.moveTo(x0,F); sh.lineTo(x1,F); sh.lineTo(x1,y1-r);
+  sh.absarc(x1-r,y1-r,r,0,Math.PI/2,false); sh.lineTo(x0+r,y1);
+  sh.absarc(x0+r,y1-r,r,Math.PI/2,Math.PI,false); sh.closePath();
+  const g=new THREE.ExtrudeGeometry(sh,{depth:2.7,bevelEnabled:false,curveSegments:16}); g.rotateX(-Math.PI/2); return g;
+})();
+const boardEdges=new THREE.EdgesGeometry(boardGeo,30);
+function board(h){
+  const m=new THREE.Mesh(boardGeo,boardMat); m.position.y=h; shelves.add(m);
+  const l=new THREE.LineSegments(boardEdges,edgeMat); l.position.y=h; shelves.add(l);
+}
+function build(n){
+  shelves.clear();
+  const gap=50;                                    // fester Abstand von Boden zu Boden
+  for(let i=0;i<n;i++){
+    const h=FIRST+gap*i;                           // Oberkante Leisten = Unterkante Boden
+    box(shelves,W-10,5,3,5,h-5,-D,battenMat,true);           // Rückleiste, 5 cm Abstand zu beiden Ecken
+    box(shelves,3,5,D-9-F,0,h-5,-D+5,battenMat,true);          // Seitenleiste links, endet hinter der Vorderleiste
+    box(shelves,3,5,D-9-F,W-3,h-5,-D+5,battenMat,true);        // Seitenleiste rechts
+    box(shelves,W-0.4,6,4,0.2,h-6,-F-4,stiffMat,true);         // Vorderleiste 40x60, volle Breite, von vorne aufgeschraubt
+    [0,1].forEach(r=>{                                       // Winkelverbinder innen in der Ecke
+      const xs=r?W-3.3:3, xr=r?W-8:3;
+      box(shelves,.3,4,5,xs,h-4.5,-F-9,bracketMat,true);       // Schenkel an der Seitenleiste
+      box(shelves,5,4,.3,xr,h-4.5,-F-4.3,bracketMat,true);     // Schenkel an der Rückseite der Vorderleiste
+      const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.4,12),bracketMat); // eine Heftschraube von vorne
+      m.rotation.x=Math.PI/2; m.position.set(r?W-1.5:1.5,h-2.5,-F+.1); shelves.add(m);
+    });
+    board(h);                                                // Boden, hinten beidseitig abgerundet
+    [15,W/2,W-15].forEach(x=>dowel(x,h-2.5,-D+3.3,'z'));
+    [40,W/2+12,W-40].forEach(x=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.5,.5,.25,12),dowelMat); m.position.set(x,h+2.8,-D+1.5); shelves.add(m);}); // 3 Schrauben Boden auf Rückleiste
+    [-D+15,-F-14].forEach(z=>{dowel(3.3,h-2.5,z,'x'); dowel(W-3.3,h-2.5,z,'x');});
+  }
+  document.getElementById('info').textContent=n+' Böden auf '+Array.from({length:n},(_,i)=>FIRST+gap*i).join(', ')+' cm, Regaltiefe '+(D-F)+' cm, '+(n*7)+' Dübel';
+  render();
+}
+function render(){renderer.render(scene,camera);}
+function resize(){const w=stage.clientWidth,h=stage.clientHeight; renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix(); render();}
+new ResizeObserver(resize).observe(stage);
+controls.addEventListener('change',render);
+document.getElementById('ghost').addEventListener('change',e=>{boardMat.opacity=e.target.checked?.25:1; boardMat.depthWrite=!e.target.checked; render();});
+document.getElementById('room').addEventListener('change',e=>{room.visible=floor.visible=shell.visible=e.target.checked; render();});
+resize(); buildRoom(500); build(5);
+</script>
+</body></html>

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aufbau eines Bodens, Schritt für Schritt</title>
+<style>
+:root{--bg:#f6f5f2;--fg:#1c1c1c;--muted:#6b6b6b;--border:#d6d3cc;--hi:#e9e6df}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--fg:#ececec;--muted:#9a9a9a;--border:#333;--hi:#262626}}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:14px system-ui,sans-serif}
+body{padding:14px 18px}
+.bar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-bottom:10px}
+.bar label{display:flex;gap:8px;align-items:center}
+.bar a{color:inherit}
+button{font:inherit;color:inherit;background:var(--hi);border:1px solid var(--border);border-radius:8px;padding:6px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+#count{font-variant-numeric:tabular-nums;color:var(--muted);min-width:110px;text-align:center}
+.wrap{display:flex;gap:18px;flex-wrap:wrap}
+#stage{flex:1 1 560px;height:calc(100vh - 84px);min-height:420px;border:1px solid var(--border);border-radius:10px;overflow:hidden;touch-action:none;cursor:grab}
+.steps{flex:0 1 350px;margin:0;padding:0;list-style:none}
+.steps li{padding:9px 12px;border-radius:8px;cursor:pointer;color:var(--muted)}
+.steps li b{font-weight:600}
+.steps li p{display:none;margin:6px 0 0;line-height:1.45}
+.steps li.on{background:var(--hi);color:var(--fg)}
+.steps li.on p{display:block}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head><body>
+<div class="bar">
+  <a href="index.html">← Ganzes Regal</a>
+  <a href="plan.html">Plan und Einkaufsliste</a>
+  <span><button id="prev">← Zurück</button> <span id="count"></span> <button id="next">Weiter →</button></span>
+  <label><input id="ghost" type="checkbox"> Boden durchsichtig</label>
+  <label><input id="walls" type="checkbox" checked> Wand anzeigen</label>
+</div>
+<div class="wrap">
+  <div id="stage"></div>
+  <ol class="steps" id="steps"></ol>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const W=185, D=95, T=15, F=15;                 // Maße in cm, F = Rücksprung des Regals
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(36,1,0.05,100);
+camera.position.set(2.7,1.7,2.3);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.set(0.92,0.05,-0.4); controls.update();
+scene.add(new THREE.HemisphereLight(0xffffff,0x777777,1.7));
+const sun=new THREE.DirectionalLight(0xffffff,1.6); sun.position.set(3,5,4); scene.add(sun);
+const root=new THREE.Group(); root.scale.setScalar(0.01); scene.add(root);
+
+const edgeMat=new THREE.LineBasicMaterial({color:0x4a3418,transparent:true,opacity:.55});
+function box(parent,w,h,d,x,y,z,mat,edges=true){   // x,y,z = kleinste Ecke
+  const g=new THREE.BoxGeometry(w,h,d);
+  const m=new THREE.Mesh(g,mat); m.position.set(x+w/2,y+h/2,z+d/2); parent.add(m);
+  if(edges){const l=new THREE.LineSegments(new THREE.EdgesGeometry(g),edgeMat); l.position.copy(m.position); parent.add(l);}
+}
+function cyl(parent,r,len,axis,x,y,z,mat){
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,len,14),mat);
+  if(axis==='z') m.rotation.x=Math.PI/2; else if(axis==='x') m.rotation.z=Math.PI/2;
+  m.position.set(x,y,z); parent.add(m);
+}
+const boardMat=new THREE.MeshStandardMaterial({color:0xddb97f,roughness:.8,transparent:true});
+const battenMat=new THREE.MeshStandardMaterial({color:0xb5803f,roughness:.9});
+const frontMat=new THREE.MeshStandardMaterial({color:0x8f5f2a,roughness:.9});
+const dowelMat=new THREE.MeshStandardMaterial({color:0x222222,roughness:.6});
+const holeMat=new THREE.MeshBasicMaterial({color:0x111111});
+const metalMat=new THREE.MeshStandardMaterial({color:0x8d9399,roughness:.4,metalness:.6});
+const redMat=new THREE.MeshBasicMaterial({color:0xff3b30});
+const wallMat=new THREE.MeshStandardMaterial({color:0xcfc9be,roughness:1,transparent:true,opacity:.22,depthWrite:false});
+
+// Positionen der Dübel
+const XB=[15,W/2,W-15], ZS=[-D+15,-F-14], Y=-2.5;
+
+const walls=new THREE.Group(); root.add(walls);
+box(walls,T,45,D+T,-T,-25,-D-T,wallMat,false);
+box(walls,W+T,45,T,0,-25,-D-T,wallMat,false);
+box(walls,T,45,D,W,-25,-D,wallMat,false);
+
+
+// Teile. off = Lage, solange das Teil noch nicht montiert ist.
+const P={};
+function part(name,dx,dy,dz){const g=new THREE.Group(); g.visible=false; root.add(g); P[name]={g,off:new THREE.Vector3(dx,dy,dz),state:'hidden'}; return g;}
+
+const laser=part('laser',0,0,0);
+box(laser,W,.4,.15,0,Y-.2,-D,redMat,false); box(laser,.15,.4,D,0,Y-.2,-D,redMat,false); box(laser,.15,.4,D,W-.15,Y-.2,-D,redMat,false);
+
+const marks=part('marks',0,0,0);               // Kreuze für die Bohrlöcher an der Wand
+XB.forEach(x=>{box(marks,4,.5,.15,x-2,Y-.25,-D,redMat,false); box(marks,.5,4,.15,x-.25,Y-2,-D,redMat,false);});
+ZS.forEach(z=>[0,W-.15].forEach(x=>{box(marks,.15,.5,4,x,Y-.25,z-2,redMat,false); box(marks,.15,4,.5,x,Y-2,z-.25,redMat,false);}));
+
+const back=part('back',0,0,10);
+box(back,W-10,5,3,5,-5,-D,battenMat); XB.forEach(x=>cyl(back,.6,3.1,'z',x,Y,-D+1.5,holeMat));
+const sideL=part('sideL',16,0,16);
+box(sideL,3,5,D-9-F,0,-5,-D+5,battenMat); ZS.forEach(z=>cyl(sideL,.6,3.1,'x',1.5,Y,z,holeMat));
+const sideR=part('sideR',-16,0,16);
+box(sideR,3,5,D-9-F,W-3,-5,-D+5,battenMat); ZS.forEach(z=>cyl(sideR,.6,3.1,'x',W-1.5,Y,z,holeMat));
+
+const dBack=part('dBack',0,0,18);  XB.forEach(x=>{cyl(dBack,.5,12,'z',x,Y,-D-2.7,dowelMat); cyl(dBack,1.1,.6,'z',x,Y,-D+3.3,dowelMat);});
+const dL=part('dL',18,0,0);        ZS.forEach(z=>{cyl(dL,.5,12,'x',-2.7,Y,z,dowelMat); cyl(dL,1.1,.6,'x',3.3,Y,z,dowelMat);});
+const dR=part('dR',-18,0,0);       ZS.forEach(z=>{cyl(dR,.5,12,'x',W+2.7,Y,z,dowelMat); cyl(dR,1.1,.6,'x',W-3.3,Y,z,dowelMat);});
+
+const brackets=part('brackets',0,0,22);
+[0,1].forEach(r=>{ box(brackets,.3,4,5,r?W-3.3:3,-4.5,-F-9,metalMat); box(brackets,5,4,.3,r?W-8:3,-4.5,-F-4.3,metalMat); });
+const front=part('front',0,0,30);  box(front,W-0.4,6,4,0.2,-6,-F-4,frontMat);
+const screws=part('screws',0,0,22);
+[1.5,W-1.5].forEach(x=>{cyl(screws,.35,8,'z',x,Y,-F-3.8,metalMat); cyl(screws,.6,.4,'z',x,Y,-F+.1,metalMat);});
+
+const boardG=part('board',0,32,0);
+{ const x0=.3,x1=W-.3,y1=D-.3,r=5, sh=new THREE.Shape();
+  sh.moveTo(x0,F); sh.lineTo(x1,F); sh.lineTo(x1,y1-r);
+  sh.absarc(x1-r,y1-r,r,0,Math.PI/2,false); sh.lineTo(x0+r,y1);
+  sh.absarc(x0+r,y1-r,r,Math.PI/2,Math.PI,false); sh.closePath();
+  const g=new THREE.ExtrudeGeometry(sh,{depth:2.7,bevelEnabled:false,curveSegments:16}); g.rotateX(-Math.PI/2);
+  boardG.add(new THREE.Mesh(g,boardMat), new THREE.LineSegments(new THREE.EdgesGeometry(g,30),edgeMat)); }
+
+const raw=part('raw',0,32,0);                   // ungeschnittene Platte 200x80 mit Schnittlinie und Rundungen
+{ const z0=-D+.3, dp=D-F-.3, wasteMat=new THREE.MeshStandardMaterial({color:0xddb97f,roughness:.8,transparent:true,opacity:.35,depthWrite:false});
+  box(raw,W-.6,2.7,dp,.3,0,z0,boardMat); box(raw,15,2.7,dp,W-.3,0,z0,wasteMat);
+  box(raw,.5,.15,dp,W-.55,2.7,z0,redMat,false);                                  // Schnittlinie
+  const lm=new THREE.LineBasicMaterial({color:0xff3b30});
+  [[.3+5,1],[W-.3-5,-1]].forEach(([cx,sgn])=>{ const pts=[]; for(let i=0;i<=16;i++){const a=i/16*Math.PI/2; pts.push(new THREE.Vector3(cx-sgn*5*Math.cos(a),2.9,z0+5-5*Math.sin(a)));}
+    raw.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),lm)); }); }
+const bscrews=part('bscrews',0,40,0);          // 3 kleine Schrauben 4x45 von oben in die Rückleiste, neben den Dübeln
+[40,W/2+12,W-40].forEach(x=>{cyl(bscrews,.2,4.5,'y',x,.45,-D+1.5,metalMat); cyl(bscrews,.5,.25,'y',x,2.8,-D+1.5,dowelMat);});
+
+// Schritte: welche Teile sind montiert (in) oder liegen bereit (off)
+const STEPS=[
+ {t:'Höhe und Bohrlöcher an der Wand anzeichnen',
+  d:'Laserlinie auf die Höhe der Bohrlöcher stellen, das ist die Mitte der Leisten und liegt 2,5 cm unter der Unterkante des Bodens. Linie an der Rückwand und an beiden Seitenwänden mit Bleistift nachziehen. Die Bohrlöcher direkt auf der Linie ankreuzen: hinten 3 (15 cm aus jeder Ecke und in der Mitte), an den Seiten je 2 (15 cm vor der Rückwand und 29 cm hinter der Nischenvorderkante). Vorher mit dem Leitungssucher prüfen.',
+  s:{laser:'in',marks:'in'}},
+ {t:'Leisten zuschneiden und Bohrlöcher anzeichnen',
+  d:'Rückleiste 175 cm, zwei Seitenleisten je 71 cm (30×50 mm, im Baumarkt 34×54). Mit der Handkreissäge an der Führungsschiene ablängen: gleiche Leisten nebeneinander legen, festspannen und in einem Schnitt kürzen, dann sind alle gleich lang. Löcher mittig auf der breiten Seite anzeichnen: bei allen Leisten 10 cm von jedem Ende, bei der Rückleiste zusätzlich in der Mitte. Mit dem 10-mm-Holzbohrer gerade durchbohren, Restholz unterlegen.',
+  s:{laser:'in',marks:'in',back:'off',sideL:'off',sideR:'off'}},
+ {t:'Rückleiste montieren',
+  d:'Leiste so halten, dass die Linie mittig durch die Löcher läuft, durch die Löcher in die Wand bohren, Rahmendübel 10×120 oder 10×140 durchstecken und anziehen. Erst den mittleren Dübel setzen, mit dem Laser prüfen, dann die äußeren. Hohlstellen hinter der Leiste unterfüttern.',
+  s:{laser:'in',marks:'in',back:'in',dBack:'in',sideL:'off',sideR:'off'}},
+ {t:'Seitenleisten montieren',
+  d:'Genauso, je 2 Dübel. Die Seitenleisten beginnen 5 cm vor der Rückwand und enden 19 cm hinter der Nischenvorderkante.',
+  s:{laser:'in',back:'in',dBack:'in',sideL:'in',sideR:'in',dL:'in',dR:'in'}},
+ {t:'Winkelverbinder anschrauben',
+  d:'Innen an das vordere Ende jeder Seitenleiste, bündig mit dem Leistenende. Schrauben 4×25.',
+  s:{back:'in',dBack:'in',sideL:'in',sideR:'in',dL:'in',dR:'in',brackets:'in'}},
+ {t:'Vorderleiste einsetzen',
+  d:'40×60 mm (im Baumarkt 38×58), hochkant. Erst jetzt die Breite vorne zwischen den Wänden messen und die Leiste 5 mm knapper ablängen. Gegen die Winkel halten, Oberkante bündig mit den Seitenleisten ausrichten und von hinten durch die Winkel verschrauben (4×30).',
+  s:{back:'in',dBack:'in',sideL:'in',sideR:'in',dL:'in',dR:'in',brackets:'in',front:'in'}},
+ {t:'Sicherungsschraube von vorne',
+  d:'Je Ende eine Schraube 5×100 durch die Vorderleiste ins Ende der Seitenleiste, vorgebohrt. Sie trägt keine Last.',
+  s:{back:'in',dBack:'in',sideL:'in',sideR:'in',dL:'in',dR:'in',brackets:'in',front:'in',screws:'in'}},
+ {t:'Boden ausmessen und zuschneiden',
+  d:'Erst jetzt messen, direkt auf den Leisten: Breite hinten, in der Mitte und vorne. Die Platte (Buche, 200×80 cm) 3 mm knapper als das kleinste Maß ablängen. Mit der Handkreissäge an der Führungsschiene sägen, die Platte dabei auf Kanthölzer oder eine Hartschaumplatte legen und die gute Seite nach unten drehen. Beide hinteren Ecken mit 5 cm Radius abrunden: Radiusschablone aufspannen und mit der Fräse und einem Bündigfräser abfahren. Kanten leicht brechen.',
+  s:{back:'in',dBack:'in',sideL:'in',sideR:'in',dL:'in',dR:'in',brackets:'in',front:'in',screws:'in',raw:'off'}},
+ {t:'Boden schleifen und lackieren',
+  d:'Mit Körnung 180 schleifen und Staub abwischen. Wasserbasierten Klarlack mit der Rolle auftragen: zuerst Unterseite und Kanten, nach 2 bis 3 Stunden wenden und die Oberseite lackieren. Nach dem Trocknen die Oberseite leicht mit Körnung 240 anschleifen und ein zweites Mal lackieren. Vor dem Einbau über Nacht aushärten lassen.',
+  s:{back:'in',dBack:'in',sideL:'in',sideR:'in',dL:'in',dR:'in',brackets:'in',front:'in',screws:'in',board:'off'}},
+ {t:'Boden auflegen und verschrauben',
+  d:'Zu zweit einlegen, die Platte wiegt etwa 30 kg. Gegen Verrutschen reichen 3 Schrauben 4×45 von oben in die Rückleiste, vorgebohrt und versenkt. Etwas versetzt zu den Dübeln setzen, damit sie sich nicht treffen.',
+  s:{back:'in',dBack:'in',sideL:'in',sideR:'in',dL:'in',dR:'in',brackets:'in',front:'in',screws:'in',board:'in',bscrews:'in'}},
+];
+
+let cur=0, anim=0;
+const list=document.getElementById('steps');
+STEPS.forEach((st,i)=>{const li=document.createElement('li'); li.innerHTML='<b>'+(i+1)+'. '+st.t+'</b><p>'+st.d+'</p>'; li.onclick=()=>go(i); list.appendChild(li);});
+function render(){renderer.render(scene,camera);}
+function go(i){
+  cur=Math.max(0,Math.min(STEPS.length-1,i));
+  const s=STEPS[cur].s;
+  for(const k in P){
+    const p=P[k], st=s[k]||'hidden';
+    if(st==='hidden'){p.g.visible=false;}
+    else{
+      if(p.state==='hidden') p.g.position.copy(p.off);   // neu erscheinende Teile kommen aus der Bereitlage
+      p.g.visible=true; p.target=st==='in'?new THREE.Vector3():p.off.clone();
+    }
+    p.state=st;
+  }
+  [...list.children].forEach((li,j)=>li.classList.toggle('on',j===cur));
+  list.children[cur].scrollIntoView({block:'nearest'});
+  document.getElementById('count').textContent='Schritt '+(cur+1)+' von '+STEPS.length;
+  document.getElementById('prev').disabled=cur===0;
+  document.getElementById('next').disabled=cur===STEPS.length-1;
+  cancelAnimationFrame(anim); tick();
+}
+function tick(){
+  let moving=false;
+  for(const k in P){const p=P[k]; if(!p.g.visible||!p.target) continue;
+    if(p.g.position.distanceTo(p.target)>.05){p.g.position.lerp(p.target,.14); moving=true;} else p.g.position.copy(p.target);}
+  render(); if(moving) anim=requestAnimationFrame(tick);
+}
+function resize(){const w=stage.clientWidth,h=stage.clientHeight; renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix(); render();}
+new ResizeObserver(resize).observe(stage);
+controls.addEventListener('change',render);
+document.getElementById('prev').onclick=()=>go(cur-1);
+document.getElementById('next').onclick=()=>go(cur+1);
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')go(cur+1); if(e.key==='ArrowLeft')go(cur-1);});
+document.getElementById('ghost').addEventListener('change',e=>{boardMat.opacity=e.target.checked?.25:1; boardMat.depthWrite=!e.target.checked; render();});
+document.getElementById('walls').addEventListener('change',e=>{walls.visible=e.target.checked; render();});
+const start=+new URLSearchParams(location.search).get('s')||1;
+resize(); go(start-1);
+</script>
+</body></html>
